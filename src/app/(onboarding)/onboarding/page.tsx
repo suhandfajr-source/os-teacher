@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,9 +35,7 @@ import {
   School,
   Check,
   Info,
-  Clock,
 } from "lucide-react";
-import Link from "next/link";
 
 interface SchoolSearchResult {
   id: string;
@@ -49,10 +47,10 @@ interface SchoolSearchResult {
 }
 
 const STEPS = [
-  { id: 1, title: "Profil & Sekolah", icon: User },
-  { id: 2, title: "Tahun Ajaran", icon: Calendar },
-  { id: 3, title: "Mata Pelajaran", icon: BookOpen },
-  { id: 4, title: "Kelas & Rombel", icon: GraduationCap },
+  { id: 1, title: "Profil & Sekolah", shortTitle: "Profil", icon: User },
+  { id: 2, title: "Tahun Ajaran", shortTitle: "Ajaran", icon: Calendar },
+  { id: 3, title: "Mata Pelajaran", shortTitle: "Mapel", icon: BookOpen },
+  { id: 4, title: "Kelas & Rombel", shortTitle: "Rombel", icon: GraduationCap },
 ];
 
 const QUICK_SUBJECT_SUGGESTIONS = [
@@ -66,6 +64,42 @@ const QUICK_SUBJECT_SUGGESTIONS = [
 
 const QUICK_CLASS_SUGGESTIONS = ["7-A", "7-B", "8-A", "8-B", "9-A", "9-B", "10-1", "11-1", "12-1"];
 
+// Autosave draft onboarding — refresh/revisit melanjutkan isian, bukan mulai dari nol.
+const DRAFT_KEY = "klassa-onboarding-draft-v1";
+const DEFAULT_FORM = {
+  fullName: "",
+  schoolId: "",
+  schoolName: "",
+  city: "",
+  npsn: "",
+  preferredName: "",
+  academicYear: "2024/2025",
+  semester: "Semester Ganjil",
+  subjectName: "",
+  subjectShortName: "",
+  className: "",
+  gradeLevel: "7",
+};
+
+type DraftData = { step: number; formData: typeof DEFAULT_FORM };
+
+function loadDraft(): DraftData | null {
+  try {
+    const raw = window.localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || !parsed.formData) return null;
+    const fd = { ...DEFAULT_FORM, ...parsed.formData } as typeof DEFAULT_FORM;
+    const step = Math.min(Math.max(Number(parsed.step) || 1, 1), 4);
+    const hasContent = (Object.keys(DEFAULT_FORM) as (keyof typeof DEFAULT_FORM)[]).some(
+      (k) => typeof fd[k] === "string" && fd[k].trim() && fd[k] !== DEFAULT_FORM[k]
+    );
+    return hasContent ? { step, formData: fd } : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function OnboardingPage() {
   const router = useRouter();
   const [step, setStep] = useState(1);
@@ -74,20 +108,7 @@ export default function OnboardingPage() {
 
   const { data: session } = authClient.useSession();
 
-  const [formData, setFormData] = useState({
-    fullName: "",
-    schoolId: "",
-    schoolName: "",
-    city: "",
-    npsn: "",
-    preferredName: "",
-    academicYear: "2024/2025",
-    semester: "Semester Ganjil",
-    subjectName: "",
-    subjectShortName: "",
-    className: "",
-    gradeLevel: "7",
-  });
+  const [formData, setFormData] = useState(DEFAULT_FORM);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch] = useDebounce(searchQuery, 400);
@@ -127,6 +148,36 @@ export default function OnboardingPage() {
     }
   }, [session, formData.fullName]);
 
+  // Autosave: restore dulu (sekali), baru simpan tiap perubahan.
+  const restoredRef = useRef(false);
+  useEffect(() => {
+    const draft = loadDraft();
+    if (draft) {
+      setFormData(draft.formData);
+      if (draft.step > 1) setStep(draft.step);
+      toast.info("Melanjutkan isian sebelumnya.", {
+        action: {
+          label: "Mulai dari Awal",
+          onClick: () => {
+            window.localStorage.removeItem(DRAFT_KEY);
+            setFormData(DEFAULT_FORM);
+            setStep(1);
+          },
+        },
+      });
+    }
+    restoredRef.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!restoredRef.current) return;
+    try {
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ step, formData }));
+    } catch {
+      // storage penuh/diblokir — abaikan, autosave bersifat best-effort
+    }
+  }, [step, formData]);
+
   const handleNext = async () => {
     setError("");
     setDedupBlocked(null);
@@ -137,7 +188,7 @@ export default function OnboardingPage() {
         return;
       }
       if (!formData.schoolId && !formData.schoolName.trim()) {
-        setError("Silakan pilih sekolah dari pencarian atau buat sekolah baru.");
+        setError("Pilih sekolah dari hasil pencarian, atau klik \"Buat Sekolah Baru\" dan tulis namanya.");
         return;
       }
 
@@ -236,6 +287,11 @@ export default function OnboardingPage() {
       }
 
       toast.success("Setup berhasil diselesaikan! Selamat datang di KLASSA.");
+      try {
+        window.localStorage.removeItem(DRAFT_KEY);
+      } catch {
+        // abaikan
+      }
       router.push("/");
       router.refresh();
     } catch (e: unknown) {
@@ -253,7 +309,7 @@ export default function OnboardingPage() {
   return (
     <div className="space-y-5">
       {/* 4-Step Interactive Stepper Bar */}
-      <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-slate-200 dark:border-slate-800/80 rounded-2xl p-4 shadow-sm">
+      <div className="bg-white dark:bg-slate-900 border-0 rounded-2xl p-4 shadow-lg">
         <div className="grid grid-cols-4 gap-2">
           {STEPS.map((s) => {
             const isCompleted = step > s.id;
@@ -271,31 +327,59 @@ export default function OnboardingPage() {
                     : "text-slate-400 dark:text-slate-600"
                 }`}
               >
-                <div
-                  className={`h-7 w-7 rounded-lg flex items-center justify-center text-xs font-semibold shrink-0 transition-colors ${
-                    isCompleted
-                      ? "bg-emerald-600 text-white"
-                      : isCurrent
-                      ? "bg-teal-600 text-white shadow-xs shadow-teal-500/30"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
-                  }`}
-                >
-                  {isCompleted ? <Check className="h-4 w-4" /> : s.id}
-                </div>
-                <div className="text-center sm:text-left truncate">
-                  <div
-                    className={`text-[11px] font-semibold truncate ${
-                      isCurrent
-                        ? "text-teal-900 dark:text-teal-200"
-                        : isCompleted
-                        ? "text-slate-800 dark:text-slate-200"
-                        : "text-slate-500 dark:text-slate-400"
-                    }`}
-                  >
-                    {s.title}
+                <div className="flex flex-col items-center text-center w-full min-w-0 sm:flex-row sm:text-left sm:gap-2">
+                  <div className="hidden sm:block">
+                    <div
+                      className={`h-7 w-7 rounded-lg flex items-center justify-center text-xs font-semibold shrink-0 transition-colors ${
+                        isCompleted
+                          ? "bg-emerald-600 text-white"
+                          : isCurrent
+                          ? "bg-teal-600 text-white shadow-xs shadow-teal-500/30"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
+                      }`}
+                    >
+                      {isCompleted ? <Check className="h-4 w-4" /> : s.id}
+                    </div>
                   </div>
-                  <div className="text-[10px] text-slate-400 dark:text-slate-500 hidden sm:block">
-                    {isCompleted ? "Selesai" : isCurrent ? "Aktif" : "Menunggu"}
+                  <div className="w-full min-w-0 sm:hidden">
+                    <div
+                      className={`mx-auto h-6 w-6 rounded-full flex items-center justify-center text-[11px] font-semibold transition-colors ${
+                        isCompleted
+                          ? "bg-emerald-600 text-white"
+                          : isCurrent
+                          ? "bg-teal-600 text-white shadow-xs shadow-teal-500/30"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
+                      }`}
+                    >
+                      {isCompleted ? <Check className="h-3.5 w-3.5" /> : s.id}
+                    </div>
+                    <div
+                      className={`text-[10px] font-semibold leading-tight mt-1 ${
+                        isCurrent
+                          ? "text-teal-900 dark:text-teal-200"
+                          : isCompleted
+                          ? "text-slate-800 dark:text-slate-200"
+                          : "text-slate-500 dark:text-slate-400"
+                      }`}
+                    >
+                      {s.shortTitle}
+                    </div>
+                  </div>
+                  <div className="hidden sm:block text-left min-w-0">
+                    <div
+                      className={`text-[11px] font-semibold leading-tight truncate ${
+                        isCurrent
+                          ? "text-teal-900 dark:text-teal-200"
+                          : isCompleted
+                          ? "text-slate-800 dark:text-slate-200"
+                          : "text-slate-500 dark:text-slate-400"
+                      }`}
+                    >
+                      {s.title}
+                    </div>
+                    <div className="text-[10px] text-slate-400 dark:text-slate-500">
+                      {isCompleted ? "Selesai" : isCurrent ? "Aktif" : "Menunggu"}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -313,9 +397,9 @@ export default function OnboardingPage() {
       </div>
 
       {/* Main Form Glass Card */}
-      <Card className="bg-white/95 dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200 dark:border-slate-800 shadow-2xl rounded-2xl overflow-hidden">
-        <CardHeader className="border-b border-slate-100 dark:border-slate-800/80 pb-5 bg-slate-50/50 dark:bg-slate-950/40">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <Card className="bg-white dark:bg-slate-900 border-0 shadow-2xl rounded-2xl overflow-hidden">
+        <CardHeader className="border-b border-slate-100 dark:border-slate-800/80 pb-5 bg-white dark:bg-slate-900">
+          <div>
             <div>
               <div className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-teal-500 animate-pulse" />
@@ -337,13 +421,6 @@ export default function OnboardingPage() {
               </CardDescription>
             </div>
 
-            <Link
-              href="/onboarding/mid-semester"
-              className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors shrink-0 self-start sm:self-center"
-            >
-              <Clock className="h-3.5 w-3.5" />
-              Setup Tengah Semester
-            </Link>
           </div>
         </CardHeader>
 
@@ -368,7 +445,7 @@ export default function OnboardingPage() {
                   value={formData.fullName}
                   onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                   placeholder="Contoh: Siti Rahmawati, S.Pd"
-                  className="bg-slate-50 dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm focus:border-teal-500"
+                  className="h-10 border-0 bg-[#eef1f6] dark:bg-slate-800 text-slate-900 dark:text-white text-sm rounded-xl"
                   required
                 />
               </div>
@@ -382,7 +459,7 @@ export default function OnboardingPage() {
                   value={formData.preferredName}
                   onChange={(e) => setFormData({ ...formData, preferredName: e.target.value })}
                   placeholder="Contoh: Bu Siti / Pak Budi"
-                  className="bg-slate-50 dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm"
+                  className="h-10 border-0 bg-[#eef1f6] dark:bg-slate-800 text-slate-900 dark:text-white text-sm rounded-xl"
                 />
                 <p className="text-[11px] text-slate-400 dark:text-slate-500">
                   Nama ini akan digunakan oleh asisten AI saat menyapa Anda secara personal.
@@ -422,7 +499,7 @@ export default function OnboardingPage() {
                           setFormData({ ...formData, schoolId: "", schoolName: "" });
                         }}
                         placeholder="Ketik nama sekolah atau NPSN (min 3 huruf)..."
-                        className="pl-9 bg-slate-50 dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm"
+                        className="pl-9 h-10 border-0 bg-[#eef1f6] dark:bg-slate-800 text-slate-900 dark:text-white text-sm rounded-xl"
                       />
                     </div>
 
@@ -430,6 +507,23 @@ export default function OnboardingPage() {
                       <div className="text-xs text-slate-400 mt-1.5 flex items-center gap-1.5">
                         <span className="h-2 w-2 rounded-full bg-teal-500 animate-ping" />
                         Mencari database sekolah...
+                      </div>
+                    )}
+
+                    {!isSearching && !formData.schoolId && debouncedSearch.length >= 3 && searchResults.length === 0 && (
+                      <div className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                        <span>Sekolah tidak ditemukan di database.</span>
+                        <button
+                          type="button"
+                          className="text-xs font-bold text-teal-700 dark:text-teal-300 hover:underline shrink-0"
+                          onClick={() => {
+                            setFormData({ ...formData, schoolId: "", schoolName: searchQuery.trim() });
+                            setIsCreatingNewSchool(true);
+                            setSearchResults([]);
+                          }}
+                        >
+                          Buat "{searchQuery.trim().length > 28 ? searchQuery.trim().slice(0, 28) + "…" : searchQuery.trim()}"
+                        </button>
                       </div>
                     )}
 
@@ -565,16 +659,16 @@ export default function OnboardingPage() {
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div className="space-y-1">
-                        <label className="text-xs font-medium text-slate-700 dark:text-slate-300">NPSN (Opsional)</label>
+                        <label className="text-xs font-medium text-slate-700 dark:text-slate-300">NPSN (Opsional — lewati jika tidak tahu)</label>
                         <Input
                           value={formData.npsn}
                           onChange={(e) => setFormData({ ...formData, npsn: e.target.value })}
-                          placeholder="8 digit angka"
+                          placeholder="8 digit angka, boleh dikosongkan"
                           className="bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-mono"
                         />
                       </div>
                       <div className="space-y-1">
-                        <label className="text-xs font-medium text-slate-700 dark:text-slate-300">Kota / Kabupaten</label>
+                        <label className="text-xs font-medium text-slate-700 dark:text-slate-300">Kota / Kabupaten (Opsional)</label>
                         <Input
                           value={formData.city}
                           onChange={(e) => setFormData({ ...formData, city: e.target.value })}
@@ -603,7 +697,7 @@ export default function OnboardingPage() {
                   value={formData.academicYear}
                   onChange={(e) => setFormData({ ...formData, academicYear: e.target.value })}
                   placeholder="Contoh: 2024/2025"
-                  className="bg-slate-50 dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm"
+                  className="h-10 border-0 bg-[#eef1f6] dark:bg-slate-800 text-slate-900 dark:text-white text-sm rounded-xl"
                   required
                 />
                 <div className="flex items-center gap-2 pt-1">
@@ -666,7 +760,7 @@ export default function OnboardingPage() {
                   value={formData.subjectName}
                   onChange={(e) => setFormData({ ...formData, subjectName: e.target.value })}
                   placeholder="Contoh: Matematika / Bahasa Indonesia"
-                  className="bg-slate-50 dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm"
+                  className="h-10 border-0 bg-[#eef1f6] dark:bg-slate-800 text-slate-900 dark:text-white text-sm rounded-xl"
                   required
                 />
               </div>
@@ -706,7 +800,7 @@ export default function OnboardingPage() {
                   value={formData.subjectShortName}
                   onChange={(e) => setFormData({ ...formData, subjectShortName: e.target.value })}
                   placeholder="Contoh: MTK / IPA"
-                  className="bg-slate-50 dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm uppercase max-w-xs"
+                  className="h-10 border-0 bg-[#eef1f6] dark:bg-slate-800 text-slate-900 dark:text-white text-sm rounded-xl uppercase max-w-xs"
                 />
               </div>
             </div>
@@ -727,7 +821,7 @@ export default function OnboardingPage() {
                     value={formData.className}
                     onChange={(e) => setFormData({ ...formData, className: e.target.value })}
                     placeholder="Contoh: 7-A / 8-B"
-                    className="bg-slate-50 dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm"
+                    className="h-10 border-0 bg-[#eef1f6] dark:bg-slate-800 text-slate-900 dark:text-white text-sm rounded-xl"
                     required
                   />
                 </div>
@@ -739,7 +833,7 @@ export default function OnboardingPage() {
                   <select
                     value={formData.gradeLevel}
                     onChange={(e) => setFormData({ ...formData, gradeLevel: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-lg px-3 py-2 outline-none focus:border-teal-500"
+                    className="w-full border-0 bg-[#eef1f6] dark:bg-slate-800 text-slate-900 dark:text-white text-sm rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-teal-500/50"
                   >
                     <option value="7">Tingkat 7 (SMP / MTs)</option>
                     <option value="8">Tingkat 8 (SMP / MTs)</option>

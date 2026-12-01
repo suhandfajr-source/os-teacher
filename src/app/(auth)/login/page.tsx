@@ -36,6 +36,7 @@ export default function LoginPage() {
         setError("Akun Anda telah dinonaktifkan / diblokir oleh Administrator. Silakan hubungi admin sekolah untuk mengaktifkan kembali akun Anda.");
       } else {
         setError(error.message || "Email atau kata sandi tidak sesuai");
+        setPassword("");
       }
       setLoading(false);
     } else {
@@ -105,6 +106,11 @@ export default function LoginPage() {
                 {isBannedError ? "⚠️ Akses Akun Dibatasi" : "Gagal Masuk"}
               </strong>
               {error}
+              {!isBannedError && (
+                <span className="mt-1 block text-red-700/80">
+                  Baru mendaftar dan belum pernah mengatur kata sandi? Buka tautan aktivasi di email Anda (cek juga folder spam) setelah pembayaran dikonfirmasi.
+                </span>
+              )}
             </AlertDescription>
           </Alert>
         )}

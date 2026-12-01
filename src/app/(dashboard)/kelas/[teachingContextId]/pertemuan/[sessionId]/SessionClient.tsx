@@ -296,7 +296,7 @@ export default function SessionClient({
       {/* ─────────────────────────────────────────────────────────────
           1. STICKY TOP ACTION BAR
       ───────────────────────────────────────────────────────────── */}
-      <div className="sticky top-0 z-20 bg-background/95 backdrop-blur-md border-b pb-3 pt-2 -mx-4 px-4 sm:mx-0 sm:px-0">
+      <div className="sticky top-0 z-20 bg-background border-b border-slate-200/70 dark:border-slate-800 shadow-sm/50 -mx-4 -mt-4 px-4 pt-4 pb-3 md:-mx-6 md:-mt-6 md:px-6 md:pt-6 lg:-mx-8 lg:-mt-8 lg:px-8 lg:pt-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 mb-1">

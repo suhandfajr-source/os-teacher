@@ -57,8 +57,8 @@
 }
 
 :root {
-  /* Soft Pearl-Mint Canvas (Non-Stark White) */
-  --background: #F6F8F8;
+  /* Soft Pearl-Mint Canvas (Non-Stark White) — matches shell bg-[#F4F7F6] */
+  --background: #F4F7F6;
   --foreground: #0F172A;
 
   /* Card Surfaces: Pure Crisp White on top of Soft Canvas */
@@ -115,7 +115,8 @@
 }
 
 .dark {
-  --background: #042F2E;
+  /* matches shell dark:bg-slate-950 */
+  --background: #020617;
   --foreground: #F8FAFC;
   --card: #0F172A;
   --card-foreground: #F8FAFC;
