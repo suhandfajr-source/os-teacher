@@ -223,12 +223,32 @@ function SetupPasswordForm() {
 
 export default function SetupPasswordPage() {
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-      <div className="max-w-md w-full bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
-        <Suspense fallback={<div className="text-center p-4 text-sm text-slate-500">Memuat...</div>}>
-          <SetupPasswordForm />
-        </Suspense>
-      </div>
+    <div className="min-h-screen w-full bg-gradient-to-br from-slate-950 via-teal-950 to-emerald-950 flex flex-col items-center justify-between p-4 sm:p-6 overflow-y-auto font-sans relative">
+      {/* Ambient Glowing Orbs — senada dengan onboarding */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-4xl h-96 bg-gradient-to-r from-teal-500/25 via-emerald-500/20 to-indigo-500/15 blur-3xl pointer-events-none rounded-full" />
+      <div className="absolute bottom-0 right-10 w-[28rem] h-[28rem] bg-teal-500/15 blur-3xl pointer-events-none rounded-full" />
+      <div className="absolute top-1/3 left-0 w-72 h-72 bg-emerald-500/10 blur-3xl pointer-events-none rounded-full" />
+
+      {/* Top Navbar Header */}
+      <header className="w-full max-w-2xl flex items-center justify-center gap-2.5 py-2 z-10">
+        <span className="font-bold text-base tracking-tight text-white">KLASSA</span>
+        <span className="h-1 w-1 rounded-full bg-teal-400/60" aria-hidden="true" />
+        <span className="text-sm font-semibold text-white/95">Aktivasi Akun</span>
+      </header>
+
+      {/* Main Form Card */}
+      <main className="w-full max-w-md z-10 my-auto py-6">
+        <div className="bg-white rounded-2xl shadow-2xl p-8">
+          <Suspense fallback={<div className="text-center p-4 text-sm text-slate-500">Memuat...</div>}>
+            <SetupPasswordForm />
+          </Suspense>
+        </div>
+      </main>
+
+      {/* Footer Info */}
+      <footer className="w-full max-w-2xl text-center py-3 z-10 text-[11px] text-slate-400">
+        Platform Guru Terpadu · Data tersimpan aman dan terenkripsi
+      </footer>
     </div>
   );
 }
