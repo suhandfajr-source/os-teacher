@@ -132,9 +132,19 @@ export default async function DashboardPage() {
           </div>
           <div>
             <div className="text-3xl font-black text-slate-900 dark:text-white">{reachableStudentsCount}</div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-1">
-              Siswa aktif pada kelas yang Anda ampu
-            </p>
+            {reachableStudentsCount === 0 && teachingContexts.length > 0 ? (
+              <Link
+                href={`/kelas/${teachingContexts[0].id}`}
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 dark:text-indigo-300 hover:text-indigo-800 dark:hover:text-indigo-200 mt-1"
+              >
+                <Users className="h-3 w-3" />
+                Tambah siswa pertama Anda &rarr;
+              </Link>
+            ) : (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-1">
+                Siswa aktif pada kelas yang Anda ampu
+              </p>
+            )}
           </div>
         </div>
       </div>

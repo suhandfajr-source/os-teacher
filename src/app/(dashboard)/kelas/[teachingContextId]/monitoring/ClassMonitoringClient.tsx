@@ -254,9 +254,18 @@ export function ClassMonitoringClient({ initialData }: ClassMonitoringClientProp
           <h3 className="font-semibold text-base">Tidak Ada Siswa Sesuai Kriteria</h3>
           <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
             {rows.length === 0
-              ? "Belum ada siswa terdaftar pada kelas ini. Silakan kelola anggota kelas terlebih dahulu."
+              ? "Belum ada siswa terdaftar pada kelas ini. Kelola anggota kelas untuk mulai monitoring."
               : "Tidak ada siswa yang cocok dengan filter atau kata kunci pencarian yang dipilih."}
           </p>
+          {rows.length === 0 && (
+            <Link
+              href={`/kelas/${context.id}#roster`}
+              className="inline-flex items-center gap-1.5 px-4 py-2 mt-3 rounded-full text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white shadow-sm"
+            >
+              <Users className="h-3.5 w-3.5" />
+              Kelola Anggota Kelas
+            </Link>
+          )}
           {filterMode !== "ALL" && (
             <Button variant="outline" size="sm" onClick={() => setFilterMode("ALL")} className="mt-3 text-xs">
               Tampilkan Semua Siswa

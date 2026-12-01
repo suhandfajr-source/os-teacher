@@ -2,6 +2,7 @@
 
 import React, { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   GraduationCap,
   BookOpen,
@@ -247,8 +248,14 @@ export default function AcademicClient({ contexts, initialContextId, initialData
           <GraduationCap className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
           <h2 className="text-lg font-semibold">Belum Ada Kelas Mengajar</h2>
           <p className="text-sm text-muted-foreground mt-1">
-            Silakan buat kelas dan jadwal mengajar terlebih dahulu di menu Pengaturan.
+            Buat kelas dan jadwal mengajar terlebih dahulu untuk mulai merencanakan pembelajaran.
           </p>
+          <Link
+            href="/pengaturan/setup"
+            className="inline-flex items-center gap-1.5 px-4 py-2 mt-4 rounded-full text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white shadow-sm"
+          >
+            Atur Kelas di Pengaturan
+          </Link>
         </Card>
       </div>
     );

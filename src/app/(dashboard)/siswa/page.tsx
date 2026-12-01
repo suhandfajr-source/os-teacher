@@ -93,11 +93,26 @@ export default async function SiswaPage() {
     accountRequestedAt: p.accountRequestedAt,
   }));
 
+  // Konteks mengajar pertama — tujuan CTA empty-state "Tambah Siswa".
+  const firstContext = await prisma.teachingContext.findFirst({
+    where: {
+      teacherProfileId: profile.id,
+      schoolId: activeSchoolId,
+    },
+    include: { class: true },
+    orderBy: [{ class: { name: "asc" } }],
+  });
+
   return (
     <SiswaListClient
       classGroups={classGroups}
       totalStudents={uniqueStudentIds.size}
       pendingStudents={pendingStudents}
+      firstContext={
+        firstContext
+          ? { id: firstContext.id, className: firstContext.class.name }
+          : null
+      }
     />
   );
 }

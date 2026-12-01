@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { startTeachingSession } from "@/modules/teaching/teaching.actions";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { format } from "date-fns";
@@ -77,8 +78,14 @@ export default function HariIniClient({ teachingContexts, todaySessions }: { tea
         <h2 className="text-xl font-semibold mb-4">Kelas Anda</h2>
         {teachingContexts.length === 0 ? (
           <Card>
-            <CardContent className="pt-6 text-center text-muted-foreground">
-              Belum ada kelas yang Anda ajar. Silakan atur di menu Pengaturan.
+            <CardContent className="pt-6 text-center text-muted-foreground space-y-3">
+              <p>Belum ada kelas yang Anda ajar. Tambahkan siswa dan atur kelas untuk mulai sesi mengajar.</p>
+              <Link
+                href="/pengaturan/setup"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white shadow-sm"
+              >
+                Atur Kelas di Pengaturan
+              </Link>
             </CardContent>
           </Card>
         ) : (

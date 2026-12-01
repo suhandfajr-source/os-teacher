@@ -26,6 +26,7 @@ import {
   UserCheck,
   UserX,
   ShieldAlert,
+  Plus,
 } from "lucide-react";
 
 interface StudentItem {
@@ -57,9 +58,10 @@ interface Props {
   classGroups: ClassGroup[];
   totalStudents: number;
   pendingStudents?: PendingStudentItem[];
+  firstContext?: { id: string; className: string } | null;
 }
 
-export function SiswaListClient({ classGroups, totalStudents, pendingStudents = [] }: Props) {
+export function SiswaListClient({ classGroups, totalStudents, pendingStudents = [], firstContext = null }: Props) {
   const router = useRouter();
   const [selectedClassId, setSelectedClassId] = useState<string>("ALL");
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
@@ -431,21 +433,41 @@ export function SiswaListClient({ classGroups, totalStudents, pendingStudents = 
           </section>
         ))}
 
-        {/* Global Empty State */}
-        {filteredGroups.length === 0 && (
+        {/* Empty: belum ada siswa sama sekali */}
+        {filteredGroups.length === 0 && totalStudents === 0 && (
           <div className="py-12 px-6 text-center border-2 border-dashed rounded-xl bg-card space-y-3">
             <div className="mx-auto w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary">
               <Users className="h-6 w-6" />
             </div>
+            <h3 className="font-semibold text-lg">Belum Ada Siswa</h3>
+            <p className="text-sm text-muted-foreground max-w-sm mx-auto">
+              Tambahkan siswa kelasmu satu per satu, atau impor dari Excel — semuanya dari halaman kelas.
+            </p>
+            {firstContext && (
+              <Link
+                href={`/kelas/${firstContext.id}`}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white shadow-sm"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Tambah Siswa di {firstContext.className}
+              </Link>
+            )}
+          </div>
+        )}
+
+        {/* Empty: hasil pencarian/filter kosong */}
+        {filteredGroups.length === 0 && totalStudents > 0 && (
+          <div className="py-12 px-6 text-center border-2 border-dashed rounded-xl bg-card space-y-3">
+            <div className="mx-auto w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+              <Search className="h-6 w-6" />
+            </div>
             <h3 className="font-semibold text-lg">
-              {searchQuery ? "Siswa Tidak Ditemukan" : "Belum Ada Siswa"}
+              {searchQuery ? "Siswa Tidak Ditemukan" : "Tidak Ada Siswa dengan Filter Ini"}
             </h3>
             <p className="text-sm text-muted-foreground max-w-sm mx-auto">
               {searchQuery
                 ? `Tidak ada siswa yang sesuai dengan kata kunci "${searchQuery}".`
-                : selectedStatus !== "ALL"
-                ? "Tidak ada siswa dengan filter status yang dipilih."
-                : "Belum ada data siswa di kelas yang Anda ampu."}
+                : "Tidak ada siswa dengan filter status yang dipilih."}
             </p>
           </div>
         )}
