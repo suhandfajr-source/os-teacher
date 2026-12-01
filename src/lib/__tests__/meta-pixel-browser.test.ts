@@ -7,7 +7,7 @@ import { trackPaidResult } from "../meta-pixel";
 const script = readFileSync(resolve("public/meta-pixel.js"), "utf8");
 const landingScript = readFileSync(resolve("../Landing Page Klassa/js/meta-pixel.js"), "utf8");
 const main = readFileSync(resolve("../Landing Page Klassa/js/main.js"), "utf8");
-const proceed = main.slice(main.indexOf("async function proceedToCheckout("), main.indexOf("// Expose to window for global access"));
+const proceed = `${main.slice(main.indexOf("let isEmailVerified"), main.indexOf("function resetEmailInput"))}\n${main.slice(main.indexOf("async function proceedToCheckout("), main.indexOf("// Expose to window for global access"))}`;
 const data = (event = "purchase", invoice = "ONE") => ({ eventId: `klassa-${event}-INV-KLASSA-123456-${invoice}`, params: { content_ids: ["bulanan"], content_name: "Paket Bulanan", value: 10000, currency: "IDR" } });
 
 type SdkScript = { src: string; onload: () => void; onerror: () => void };
