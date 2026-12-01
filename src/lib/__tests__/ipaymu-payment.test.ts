@@ -7,7 +7,7 @@ import { POST as dokuWebhook } from "@/app/api/payment/webhook/route";
 import { POST as activate } from "@/app/api/payment/setup-password/route";
 import { GET as status } from "@/app/api/payment/status/route";
 import { canonicalCallback } from "../ipaymu";
-import { createPaymentReceipt, PAYMENT_RECEIPT_COOKIE } from "../payment-tracking-token";
+import { createPaymentReceipt, verifyPaymentReceipt, PAYMENT_RECEIPT_COOKIE } from "../payment-tracking-token";
 import { sendActivationEmail } from "../activation-email";
 import { generateDokuDigest, generateDokuSignature } from "../doku";
 import type { PaymentOrder, User } from "@prisma/client";
@@ -17,6 +17,7 @@ const db = vi.hoisted(() => ({
   user: { findUnique: vi.fn(), update: vi.fn(), create: vi.fn() }, account: { create: vi.fn() }, $transaction: vi.fn(),
 }));
 vi.mock("@/lib/prisma", () => ({ default: db }));
+vi.mock("@/lib/payment-verification", () => ({ consumeVerificationToken: vi.fn(async () => true) }));
 vi.mock("../activation-email", () => ({ sendActivationEmail: vi.fn() }));
 vi.mock("better-auth/crypto", () => ({ hashPassword: vi.fn().mockResolvedValue("hashed-test-password") }));
 let order: PaymentOrder;
@@ -34,7 +35,7 @@ function inquiry(overrides: Record<string, unknown> = {}) {
   return Response.json({ Status: 200, Success: true, Data: { TransactionId: 4719, SessionId: "SESSION-1", ReferenceId: invoice, Amount: 1000, Status: 1, PaidStatus: "paid", ...overrides } });
 }
 function buy(body: object = {}) {
-  return checkout(new NextRequest("https://klassa-edutech.com/api/payment/checkout", { method: "POST", body: JSON.stringify({ planId: "bulanan", name: "Teacher", email: "teacher@example.test", phone: "08123456789", ...body }) }));
+  return checkout(new NextRequest("https://klassa-edutech.com/api/payment/checkout", { method: "POST", body: JSON.stringify({ planId: "bulanan", name: "Teacher", email: "teacher@example.test", phone: "08123456789", verificationToken: "test-verification-token", ...body }) }));
 }
 beforeEach(() => {
   vi.resetAllMocks();
@@ -70,7 +71,85 @@ beforeEach(() => {
     queue = run.catch(() => {}); return run;
   });
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+
+describe("DOKU checkout payload", () => {
+  beforeEach(() => {
+    vi.stubEnv("PAYMENT_PROVIDER", "doku");
+    vi.stubEnv("DOKU_ENV", "production");
+    vi.stubEnv("DOKU_CLIENT_ID", "test-doku-client");
+    vi.stubEnv("DOKU_SECRET_KEY", "test-doku-secret");
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fetcher.mockImplementation(async () => Response.json({
+      response: { payment: { url: "https://checkout.doku.com/test-only-session" } },
+    }));
+  });
+
+  it("sends payment expiry and a short invoice consistently across order, receipt and signed body", async () => {
+    const res = await buy({ amount: 1 });
+    expect(res.status).toBe(200);
+    const result = await res.json();
+    expect(result.invoiceNumber).toMatch(/^INV-KLASSA-[A-F0-9]{19}$/);
+    expect(result.invoiceNumber).toHaveLength(30);
+    expect(order).toMatchObject({
+      invoiceNumber: result.invoiceNumber, paymentProvider: "DOKU",
+      paymentEnvironment: "production", status: "PENDING", amount: 1000,
+      paymentUrl: result.paymentUrl, dokuPaymentUrl: result.paymentUrl,
+    });
+    expect(db.paymentOrder.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ invoiceNumber: result.invoiceNumber }),
+    }));
+    expect(fetcher).toHaveBeenCalledOnce();
+    const [url, request] = fetcher.mock.calls[0];
+    expect(url).toBe("https://api.doku.com/checkout/v1/payment");
+    expect(request.method).toBe("POST");
+    const body = JSON.parse(request.body);
+    expect(body.payment).toEqual({ payment_due_date: 60 });
+    expect(body.order).toMatchObject({ invoice_number: result.invoiceNumber, amount: 1000 });
+    const receipt = new URL(body.order.callback_url).searchParams.get("receipt")!;
+    expect(verifyPaymentReceipt(receipt)).toMatchObject({ invoice: result.invoiceNumber, live: true });
+    expect(result.tracking.eventId).toBe(`klassa-lead-${result.invoiceNumber}`);
+
+    const headers = new Headers(request.headers);
+    const components = [
+      `Client-Id:${headers.get("Client-Id")}`,
+      `Request-Id:${headers.get("Request-Id")}`,
+      `Request-Timestamp:${headers.get("Request-Timestamp")}`,
+      "Request-Target:/checkout/v1/payment",
+      `Digest:${generateDokuDigest(request.body)}`,
+    ].join("\n");
+    const expected = "HMACSHA256=" + createHmac("sha256", "test-doku-secret").update(components).digest("base64");
+    expect(headers.get("Signature")).toBe(expected);
+  });
+
+  it("generates distinct short invoices on separate requests", async () => {
+    const first = await (await buy()).json();
+    const second = await (await buy()).json();
+    expect(first.success).toBe(true);
+    expect(second.success).toBe(true);
+    expect(second.invoiceNumber).not.toBe(first.invoiceNumber);
+    for (const result of [first, second]) {
+      expect(result.invoiceNumber).toMatch(/^INV-KLASSA-[A-F0-9]{19}$/);
+    }
+  });
+
+  it.each(["rejected", "missing-url"])("leaves order pending without retry or activation on %s", async failure => {
+    fetcher.mockImplementation(async () => failure === "rejected"
+      ? Response.json({ message: ["INTERNAL SERVER ERROR"] }, { status: 500 })
+      : Response.json({ response: {} }));
+    const res = await buy();
+    expect(res.status).toBe(502);
+    const result = await res.json();
+    expect(result.paymentUrl).toBeUndefined();
+    expect(result.error).not.toContain("INTERNAL SERVER ERROR");
+    expect(order.status).toBe("PENDING");
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(db.paymentOrder.update).not.toHaveBeenCalled();
+    expect(sendActivationEmail).not.toHaveBeenCalled();
+    expect(db.user.update).not.toHaveBeenCalled();
+  });
+});
 
 describe("iPaymu checkout", () => {
   it("persists before gateway, ignores client amount, and binds session/receipt", async () => {
@@ -87,6 +166,7 @@ describe("iPaymu checkout", () => {
     const body = JSON.parse(fetcher.mock.calls[0][1].body);
     expect(body.price).toEqual(["1000"]);
     expect(body.referenceId).toBe(result.invoiceNumber);
+    expect(result.invoiceNumber).toMatch(/^INV-KLASSA-[A-F0-9]{8}(?:-[A-F0-9]{4}){3}-[A-F0-9]{12}$/);
     expect(body.returnUrl).toContain("/api/payment/return?receipt=");
   });
   it("suppresses sandbox Lead and uses separate endpoint", async () => {
@@ -96,7 +176,7 @@ describe("iPaymu checkout", () => {
     expect(fetcher.mock.calls[0][0]).toBe("https://sandbox.ipaymu.com/api/v2/payment");
   });
   it.each(["IPAYMU_API_KEY", "IPAYMU_VA", "IPAYMU_ENV"])("fails before persistence/network when %s missing", async key => {
-    vi.stubEnv(key, ""); expect((await buy()).status).toBe(500);
+    vi.stubEnv(key, ""); expect((await buy()).status).toBe(502);
     expect(fetcher).not.toHaveBeenCalled(); expect(db.paymentOrder.create).not.toHaveBeenCalled();
   });
   it("rejects malformed input, invalid plans, and missing receipt configuration", async () => {
@@ -108,11 +188,11 @@ describe("iPaymu checkout", () => {
   it("handles gateway and session-write failure without exposing a URL or error details", async () => {
     fetcher.mockRejectedValueOnce(new Error("private key"));
     const response = await buy();
-    expect(response.status).toBe(500); expect(JSON.stringify(await response.json())).not.toContain("private key");
+    expect(response.status).toBe(502); expect(JSON.stringify(await response.json())).not.toContain("private key");
     expect(order.status).toBe("PENDING");
     fetcher.mockResolvedValueOnce(Response.json({ Status: 200, Data: { SessionID: "SESSION-1", Url: "https://payment.ipaymu.com/#/SESSION-1" } }));
     db.paymentOrder.update.mockRejectedValueOnce(new Error("DB unavailable"));
-    expect((await buy()).status).toBe(500);
+    expect((await buy()).status).toBe(502);
   });
 });
 

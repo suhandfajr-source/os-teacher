@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Clock3, ArrowRight } from "lucide-react";
-import Link from "next/link";
+import { CheckCircle2, Clock3 } from "lucide-react";
 import { PaymentTracking } from "@/components/payment/PaymentTracking";
 import { disableMarketingTracking, type PaymentState } from "@/lib/meta-pixel";
 
@@ -66,19 +65,11 @@ export default function PaymentSuccessPage() {
           Periksa Status Lagi
         </button>}
 
-        <div className="border-t border-slate-100 pt-6">
-          <p className="text-xs text-slate-500 mb-4">
-            Sudah menyelesaikan aktivasi sebelumnya?
-          </p>
-          <Link
-            href="/login"
-            className="inline-flex items-center justify-center gap-2 w-full py-3 px-4 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-sm font-semibold transition"
-          >
-            <span>Masuk ke Ruang Guru</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
-        <button type="button" className="mt-5 text-xs text-slate-500 underline" onClick={() => { disableMarketingTracking(); setTrackingOff(true); }}>
+        {paid && !sandbox && <p className="text-xs text-slate-500 mb-4">
+          Tidak menerima email dalam 5 menit? Periksa folder spam/promosi, lalu hubungi bantuan bila tetap belum diterima.
+        </p>}
+
+        <button type="button" className="text-xs text-slate-500 underline" onClick={() => { disableMarketingTracking(); setTrackingOff(true); }}>
           {trackingOff ? "Pelacakan dinonaktifkan pada halaman ini" : "Nonaktifkan pelacakan pemasaran di browser ini"}
         </button>
 

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getPricingPlan } from "@/lib/pricing-plans";
@@ -6,6 +6,7 @@ import { createDokuCheckout } from "@/lib/doku";
 import { createIpaymuCheckout, isRecord } from "@/lib/ipaymu";
 import { getPaymentProvider, paymentAppUrl } from "@/lib/payment-provider";
 import { createPaymentReceipt, conversionData } from "@/lib/payment-tracking-token";
+import { consumeVerificationToken } from "@/lib/payment-verification";
 
 function respond(body: object, status = 200) {
   const response = NextResponse.json(body, { status });
@@ -26,10 +27,23 @@ export async function POST(req: NextRequest) {
   const { planId, name, email, phone } = body as Record<string, string>;
   const plan = getPricingPlan(planId);
   if (!plan || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return respond({ error: "Paket atau email tidak valid." }, 400);
+  // Email wajib sudah lolos OTP: token sekali pakai terikat ke (email, planId).
+  const verificationToken = typeof body.verificationToken === "string" ? body.verificationToken.trim() : "";
+  if (!verificationToken || verificationToken.length > 128) {
+    return respond({ error: "Email belum terverifikasi. Silakan verifikasi email Anda terlebih dahulu." }, 403);
+  }
+  const emailVerified = await consumeVerificationToken(email.trim().toLowerCase(), plan.id, verificationToken);
+  if (!emailVerified) {
+    return respond({ error: "Verifikasi email tidak sah atau sudah dipakai. Silakan verifikasi ulang." }, 403);
+  }
   try {
     const provider = getPaymentProvider(); // Fail before persistence/network if iPaymu is unconfigured.
     const appUrl = paymentAppUrl();
-    const invoiceNumber = `INV-KLASSA-${randomUUID().toUpperCase()}`;
+    // DOKU credit-card channels allow at most 30 invoice characters.
+    const invoiceSuffix = provider.provider === "DOKU"
+      ? randomBytes(10).toString("hex").slice(0, 19).toUpperCase()
+      : randomUUID().toUpperCase();
+    const invoiceNumber = `INV-KLASSA-${invoiceSuffix}`;
     const receipt = createPaymentReceipt(invoiceNumber, provider.live);
     if (provider.provider === "IPAYMU" && !receipt) return respond({ error: "Konfigurasi pembayaran belum lengkap." }, 503);
     const callback = new URL("/api/payment/return", appUrl);
@@ -55,8 +69,9 @@ export async function POST(req: NextRequest) {
     }
     return respond({ success: true, invoiceNumber, paymentUrl, environment: mock ? "sandbox" : provider.environment,
       tracking: provider.live && !mock ? conversionData(order, plan.name, "Lead") : null });
-  } catch {
+  } catch (err) {
     // Unknown gateway outcomes stay PENDING for reconciliation; never retry creation automatically.
-    return respond({ error: "Pembayaran belum dapat diproses. Jika sudah membayar, hubungi bantuan sebelum mencoba kembali." }, 500);
+    console.error("❌ [Checkout Error]", err); // TEMP DEBUG: hapus setelah investigasi
+    return respond({ error: "Sesi pembayaran belum berhasil dibuat. Tidak ada pembayaran yang diproses. Silakan coba lagi beberapa saat." }, 502);
   }
 }

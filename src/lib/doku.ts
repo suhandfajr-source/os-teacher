@@ -93,6 +93,9 @@ export async function createDokuCheckout(
       callback_url: params.callbackUrl,
       auto_redirect: true,
     },
+    payment: {
+      payment_due_date: 60,
+    },
     customer: {
       name: params.customerName,
       email: params.customerEmail,

@@ -14,6 +14,7 @@ const db = vi.hoisted(() => ({
   $transaction: vi.fn(),
 }));
 vi.mock("@/lib/prisma", () => ({ default: db }));
+vi.mock("@/lib/payment-verification", () => ({ consumeVerificationToken: vi.fn(async () => true) }));
 vi.mock("@/lib/activation-email", () => ({ sendActivationEmail: vi.fn() }));
 
 const invoice = "INV-KLASSA-123456-TEST";
@@ -119,7 +120,7 @@ describe("verified status", () => {
 
 describe("checkout Lead metadata", () => {
   const buy = (planId = "bulanan") => checkout(new NextRequest("https://klassa-edutech.com/api/payment/checkout", {
-    method: "POST", body: JSON.stringify({ planId, name: "Teacher", email: "teacher@example.test", phone: "123", amount: 1 }),
+    method: "POST", body: JSON.stringify({ planId, name: "Teacher", email: "teacher@example.test", phone: "123", amount: 1, verificationToken: "test-verification-token" }),
   }));
   it.each(["bulanan", "semester", "tahunan"])("uses persisted %s amount and binds the callback", async planId => {
     const gateway = vi.spyOn(doku, "createDokuCheckout").mockResolvedValue({ paymentUrl: "https://checkout.doku.com/test", raw: {} });
@@ -141,7 +142,7 @@ describe("checkout Lead metadata", () => {
   it("does not return successful Lead metadata after gateway/order failure", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const gateway = vi.spyOn(doku, "createDokuCheckout").mockRejectedValueOnce(new Error("gateway down"));
-    expect((await buy()).status).toBe(500);
+    expect((await buy()).status).toBe(502);
     gateway.mockResolvedValue({ paymentUrl: "https://checkout.doku.com/test", raw: {} });
     db.paymentOrder.create.mockRejectedValueOnce(new Error("save failed"));
     expect((await (await buy()).json()).tracking).toBeUndefined();

@@ -27,7 +27,7 @@ export async function sendOtpEmail({ to, name, code }: SendOtpParams): Promise<v
     port,
     secure: port === 465,
     auth: { user, pass },
-    tls: { rejectUnauthorized: false },
+    tls: { servername: process.env.SMTP_TLS_SERVERNAME || host },
   });
 
   const html = `

@@ -35,6 +35,7 @@ export async function sendActivationEmail({
     port,
     secure: port === 465,
     auth: { user, pass },
+    tls: { servername: process.env.SMTP_TLS_SERVERNAME || host },
     connectionTimeout: 15000,
     greetingTimeout: 15000,
     socketTimeout: 30000,

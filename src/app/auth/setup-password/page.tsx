@@ -2,6 +2,7 @@
 
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
+import { authClient } from "@/lib/auth-client";
 import { Lock, CheckCircle2, AlertCircle, ArrowRight, Loader2 } from "lucide-react";
 import Link from "next/link";
 
@@ -72,9 +73,19 @@ function SetupPasswordForm() {
       }
 
       setSuccess(true);
-      // Tunggu 1 detik lalu redirect ke onboarding
+      // New accounts are signed in immediately; existing accounts keep their old
+      // password (the token never resets it), so they go through normal login.
+      if (data.existing === false) {
+        try {
+          const signIn = await authClient.signIn.email({ email: data.email, password });
+          if (!signIn.error) {
+            router.push("/onboarding");
+            return;
+          }
+        } catch { /* fall through to manual login */ }
+      }
       setTimeout(() => {
-        router.push("/onboarding");
+        router.push("/login");
       }, 1500);
     } catch (err: any) {
       setError(err.message || "Terjadi kesalahan saat memproses aktivasi.");

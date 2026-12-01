@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
       await tx.paymentOrder.update({ where: { id: order.id }, data: { userId: user.id, activationToken: null, tokenExpiresAt: null } });
       return { email: user.email, existing };
     });
-    return NextResponse.json({ success: true, email: result.email, message: result.existing ? "Paket aktif. Masuk menggunakan kata sandi akun Anda yang sebelumnya." : "Akun berhasil diaktifkan." });
+    return NextResponse.json({ success: true, email: result.email, existing: result.existing, message: result.existing ? "Paket aktif. Masuk menggunakan kata sandi akun Anda yang sebelumnya." : "Akun berhasil diaktifkan." });
   } catch (error) {
     return NextResponse.json({ error: "Aktivasi belum dapat diproses. Tautan mungkin tidak valid, sudah digunakan, atau kedaluwarsa." }, { status: error instanceof InvalidActivation || error instanceof SyntaxError ? 400 : 503 });
   }

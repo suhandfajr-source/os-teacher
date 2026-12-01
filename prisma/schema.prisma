@@ -1569,6 +1569,21 @@ model PaymentOrder {
   @@map("payment_order")
 }
 
+model PaymentEmailVerification {
+  id             String    @id @default(cuid())
+  email          String
+  planId         String
+  name           String
+  codeHash       String
+  attempts       Int       @default(0)
+  sentAt         DateTime  @default(now())
+  expiresAt      DateTime
+  verifiedAt     DateTime?
+  tokenHash      String?   @unique
+  tokenExpiresAt DateTime?
+  consumedAt     DateTime?
+  createdAt      DateTime  @default(now())
 
-
-
+  @@index([email, sentAt])
+  @@map("payment_email_verification")
+}

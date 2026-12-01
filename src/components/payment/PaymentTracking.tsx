@@ -30,8 +30,10 @@ export function PaymentTracking({ onStatus, onEnvironment, attempt }: { onStatus
       setResult(next);
       onStatus(next.status);
       onEnvironment?.(next.environment || "unknown");
-      if ((next.status === "PENDING" || next.status === "UNAVAILABLE") && checks < 15) {
-        timer = setTimeout(poll, 2000);
+      if ((next.status === "PENDING" || next.status === "UNAVAILABLE") && checks < 60) {
+        // Webhook from the payment provider can arrive well after the redirect;
+        // keep polling ~3 minutes so users rarely need the manual button.
+        timer = setTimeout(poll, 3000);
       }
     }
     void poll();
