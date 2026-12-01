@@ -35,7 +35,7 @@ const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
 // ─────────────────────────────────────────────────────────────
 // KONSTANTA UTAMA
 // ─────────────────────────────────────────────────────────────
-const SCHOOL_ID = "cmutkyj1j0000houtqbqsgi7o"; // SMA Negeri 1 Nusantara (NPSN 20108899)
+const SCHOOL_ID = "school_UrIWPTLOkAjnxtoB"; // SMA Negeri 1 Nusantara (NPSN 20108899)
 const PERIOD_ID = "cmutkzwc40001tgutdmxebh9x"; // 2026/2027 GANJIL ACTIVE
 const TEACHER = {
   userId: "seed_user_bambang_prasetyo",
