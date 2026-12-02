@@ -26,13 +26,13 @@ const fetcher = vi.fn();
 const invoice = "INV-KLASSA-TEST";
 const va = "123456";
 function notification(overrides: Record<string, unknown> = {}, signature = true) {
-  const data = { merchant: va, trx_id: "4719", sid: "SESSION-1", reference_id: invoice, amount: "1000", status_code: "1", is_sandbox: "false", ...overrides };
+  const data = { merchant: va, trx_id: "4719", sid: "SESSION-1", reference_id: invoice, amount: "69000", status_code: "1", is_sandbox: "false", ...overrides };
   return new NextRequest("https://klassa-edutech.com/api/payment/ipaymu/webhook", { method: "POST", headers: {
     "Content-Type": "application/x-www-form-urlencoded", "X-Signature": signature ? createHmac("sha256", va).update(canonicalCallback(data)).digest("hex") : "bad",
   }, body: new URLSearchParams(Object.entries(data).map(([key, value]) => [key, String(value)])).toString() });
 }
 function inquiry(overrides: Record<string, unknown> = {}) {
-  return Response.json({ Status: 200, Success: true, Data: { TransactionId: 4719, SessionId: "SESSION-1", ReferenceId: invoice, Amount: 1000, Status: 1, PaidStatus: "paid", ...overrides } });
+  return Response.json({ Status: 200, Success: true, Data: { TransactionId: 4719, SessionId: "SESSION-1", ReferenceId: invoice, Amount: 69000, Status: 1, PaidStatus: "paid", ...overrides } });
 }
 function buy(body: object = {}) {
   return checkout(new NextRequest("https://klassa-edutech.com/api/payment/checkout", { method: "POST", body: JSON.stringify({ planId: "bulanan", name: "Teacher", email: "teacher@example.test", phone: "08123456789", verificationToken: "test-verification-token", ...body }) }));
@@ -42,7 +42,7 @@ beforeEach(() => {
   vi.stubEnv("PAYMENT_PROVIDER", "ipaymu"); vi.stubEnv("IPAYMU_ENV", "production"); vi.stubEnv("IPAYMU_VA", va); vi.stubEnv("IPAYMU_API_KEY", "test-only-key");
   vi.stubEnv("BETTER_AUTH_SECRET", "test-only-receipt-secret"); vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://klassa-edutech.com");
   vi.stubGlobal("fetch", fetcher);
-  order = { id: "order-1", invoiceNumber: invoice, paymentProvider: "IPAYMU", paymentEnvironment: "production", amount: 1000, planId: "bulanan", status: "PENDING", customerEmail: "teacher@example.test", customerName: "Teacher", customerPhone: "08123456789", gatewaySessionId: "SESSION-1", gatewayTransactionId: null, paidAt: null, activationToken: null, activatedAt: null, tokenExpiresAt: null, activationEmailSentAt: null, activationEmailLeaseAt: null } as PaymentOrder;
+  order = { id: "order-1", invoiceNumber: invoice, paymentProvider: "IPAYMU", paymentEnvironment: "production", amount: 69000, planId: "bulanan", status: "PENDING", customerEmail: "teacher@example.test", customerName: "Teacher", customerPhone: "08123456789", gatewaySessionId: "SESSION-1", gatewayTransactionId: null, paidAt: null, activationToken: null, activatedAt: null, tokenExpiresAt: null, activationEmailSentAt: null, activationEmailLeaseAt: null } as PaymentOrder;
   user = null;
   fetcher.mockImplementation(async () => inquiry());
   vi.mocked(sendActivationEmail).mockResolvedValue();
@@ -94,7 +94,7 @@ describe("DOKU checkout payload", () => {
     expect(result.invoiceNumber).toHaveLength(30);
     expect(order).toMatchObject({
       invoiceNumber: result.invoiceNumber, paymentProvider: "DOKU",
-      paymentEnvironment: "production", status: "PENDING", amount: 1000,
+      paymentEnvironment: "production", status: "PENDING", amount: 69000,
       paymentUrl: result.paymentUrl, dokuPaymentUrl: result.paymentUrl,
     });
     expect(db.paymentOrder.create).toHaveBeenCalledWith(expect.objectContaining({
@@ -106,7 +106,7 @@ describe("DOKU checkout payload", () => {
     expect(request.method).toBe("POST");
     const body = JSON.parse(request.body);
     expect(body.payment).toEqual({ payment_due_date: 60 });
-    expect(body.order).toMatchObject({ invoice_number: result.invoiceNumber, amount: 1000 });
+    expect(body.order).toMatchObject({ invoice_number: result.invoiceNumber, amount: 69000 });
     const receipt = new URL(body.order.callback_url).searchParams.get("receipt")!;
     expect(verifyPaymentReceipt(receipt)).toMatchObject({ invoice: result.invoiceNumber, live: true });
     expect(result.tracking.eventId).toBe(`klassa-lead-${result.invoiceNumber}`);
@@ -161,10 +161,10 @@ describe("iPaymu checkout", () => {
     const res = await buy({ amount: 1 });
     expect(res.status).toBe(200);
     const result = await res.json();
-    expect(result.tracking.params.value).toBe(1000);
-    expect(order).toMatchObject({ gatewaySessionId: "SESSION-2", paymentProvider: "IPAYMU", paymentEnvironment: "production", amount: 1000 });
+    expect(result.tracking.params.value).toBe(69000);
+    expect(order).toMatchObject({ gatewaySessionId: "SESSION-2", paymentProvider: "IPAYMU", paymentEnvironment: "production", amount: 69000 });
     const body = JSON.parse(fetcher.mock.calls[0][1].body);
-    expect(body.price).toEqual(["1000"]);
+    expect(body.price).toEqual(["69000"]);
     expect(body.referenceId).toBe(result.invoiceNumber);
     expect(result.invoiceNumber).toMatch(/^INV-KLASSA-[A-F0-9]{8}(?:-[A-F0-9]{4}){3}-[A-F0-9]{12}$/);
     expect(body.returnUrl).toContain("/api/payment/return?receipt=");
@@ -283,7 +283,7 @@ describe("verified notifications and fulfillment", () => {
   });
   it("rejects valid DOKU signature against an iPaymu order", async () => {
     vi.stubEnv("DOKU_SECRET_KEY", "doku-test"); vi.stubEnv("DOKU_CLIENT_ID", "doku-client"); vi.stubEnv("DOKU_ENV", "production");
-    const body = JSON.stringify({ order: { invoice_number: invoice, amount: 1000 }, transaction: { status: "SUCCESS" } });
+    const body = JSON.stringify({ order: { invoice_number: invoice, amount: 69000 }, transaction: { status: "SUCCESS" } });
     const signature = generateDokuSignature({ clientId: "doku-client", requestId: "req-1", requestTimestamp: "20261108000000", requestTarget: "/api/payment/webhook", jsonBody: body, digest: generateDokuDigest(body), secretKey: "doku-test" } as Parameters<typeof generateDokuSignature>[0]);
     const result = await dokuWebhook(new NextRequest("https://klassa-edutech.com/api/payment/webhook", { method: "POST", headers: { "Client-Id": "doku-client", "Request-Id": "req-1", "Request-Timestamp": "20261108000000", Signature: signature }, body }));
     expect(result.status).toBe(400); expect(db.$transaction).not.toHaveBeenCalled();

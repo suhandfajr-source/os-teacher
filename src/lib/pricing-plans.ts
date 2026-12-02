@@ -10,9 +10,9 @@ export const PRICING_PLANS: Record<string, PricingPlan> = {
   bulanan: {
     id: "bulanan",
     name: "Paket Bulanan",
-    price: 1000,
+    price: 69000,
     durationDays: 30,
-    description: "Akses 1 Bulan Penuh Fitur KLASSA (Uji Coba)",
+    description: "Akses 1 Bulan Penuh Fitur KLASSA",
   },
   semester: {
     id: "semester",
